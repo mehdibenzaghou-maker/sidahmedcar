@@ -1,0 +1,17 @@
+# Optional: only needed if you deploy with the wrangler CLI (npx wrangler deploy).
+# If you paste worker.js in the Cloudflare dashboard instead, set the same values in the Worker's Settings.
+name = "sidahmed-upload"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "YOUR_BUCKET_NAME"
+
+[vars]
+PROJECT_ID = "sidahmedcar-6a428"
+ALLOWED_EMAILS = "sidahmed@car.com"
+PUBLIC_URL = "https://pub-YOUR_ID.r2.dev"     # public URL of the bucket (no trailing slash)
+ALLOWED_ORIGINS = "https://YOUR-SITE.pages.dev"  # your site origin(s), comma-separated; add http://localhost:3000 for local tests
+MAX_BYTES = "6000000"
+KEY_PREFIX = "sidahmed-car"

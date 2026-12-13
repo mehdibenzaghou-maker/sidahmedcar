@@ -1,51 +1,51 @@
-# Sidahmed Car — site + admin
+# Sidahmed Car — photo upload Worker (Cloudflare Workers + R2)
 
-## Files
-| File | Role |
+The admin sends each photo to this Worker. The Worker checks that the request comes from the
+admin's Firebase login, then saves the file in your R2 bucket and returns its public link.
+Videos are NOT handled here (paste a link, as before).
+
+Accepted: JPG, PNG, WebP, max 6 MB (the admin shrinks photos to 1600 px WebP before sending).
+
+## Setup (Cloudflare dashboard, ~10 minutes — menu names can differ slightly)
+
+1. **R2 bucket.** R2 > Create bucket (or reuse one). Open it > Settings > Public access:
+   enable the **R2.dev subdomain** (or connect a custom domain). Copy the public URL, like `https://pub-xxxx.r2.dev`.
+2. **Create the Worker.** Workers & Pages > Create > Create Worker > name it `sidahmed-upload` > Deploy,
+   then **Edit code**, replace everything with the content of `worker.js`, Deploy.
+3. **Bind the bucket.** Worker > Settings > Bindings > Add > **R2 bucket**:
+   variable name `BUCKET` (exactly), choose your bucket.
+4. **Variables.** Worker > Settings > Variables and Secrets > add (type "Text"):
+
+   | Name | Value |
+   |---|---|
+   | `PROJECT_ID` | `sidahmedcar-6a428` |
+   | `ALLOWED_EMAILS` | `sidahmed@car.com` (comma-separate several admins) |
+   | `PUBLIC_URL` | the R2 public URL from step 1, no trailing slash |
+   | `ALLOWED_ORIGINS` | your site address(es), e.g. `https://yoursite.pages.dev` (add `http://localhost:3000` for local tests). No trailing slash. |
+   | `MAX_BYTES` | optional, default `6000000` |
+   | `KEY_PREFIX` | optional folder in the bucket, default `sidahmed-car` |
+
+   Deploy again.
+5. **Connect the admin.** Open `firebase-config.js` in the site and set
+   `window.UPLOAD_URL = "https://sidahmed-upload.YOUR-NAME.workers.dev/upload";`
+   (Worker URL + `/upload`). Upload ALL the site files again, then hard refresh (Ctrl+Shift+R).
+6. **Test.** `curl -i -X POST https://sidahmed-upload.YOUR-NAME.workers.dev/upload` must answer `401 missing_token`.
+   Then in the admin: Voitures > Ajouter > **Uploader des photos**.
+
+Prefer the CLI? Fill in `wrangler.toml`, then `npx wrangler deploy`.
+
+## Good to know
+- Only a logged-in Firebase user whose e-mail is in `ALLOWED_EMAILS` can upload. The Worker verifies the token's signature,
+  project, issuer and expiry, and checks the real file type from its bytes (not the name).
+- Photos are stored under unguessable names and are public (anyone with the link can see them, which is what a website needs).
+- Removing a photo in the admin does not delete the file from R2 (delete it in the R2 dashboard if you want the space back).
+- Free plans are plenty here: R2 free tier is 10 GB with free egress; Workers free is 100k requests/day.
+
+## Errors you may see in the admin
+| Message | Cause |
 |---|---|
-| `index.html` `style.css` `app.js` | Public site (search, filters, brand sections, car detail overlay) |
-| `admin.html` `admin.css` `admin.js` | Admin panel (cars, sections, settings) |
-| `common.css` | Shared styles + the CSS neon logo |
-| `data.js` | Data layer (Firebase or demo mode) |
-| `firebase-config.js` | **Paste your Firebase config here** |
-
-Admin URL: `/admin.html` (not linked from the public site, `noindex`).
-
-## Demo mode
-While `firebase-config.js` still contains `YOUR_...` values, everything runs on sample data stored in the browser (localStorage). Open `admin.html` directly: no login, you can test the whole flow. Nothing is shared with other visitors until Firebase is configured.
-
-## Go live (Firebase + Cloudflare Pages)
-1. Firebase console → create a project.
-2. **Build → Authentication → Sign-in method → Email/Password → enable.** Then *Users → Add user* (the client's email + password).
-3. **Build → Firestore Database → Create database.** Then *Rules* tab, paste and publish:
-   ```
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /{document=**} {
-         allow read: if true;
-         allow write: if request.auth != null && request.auth.token.email == "sidahmed@car.com";
-       }
-     }
-   }
-   ```
-   (everyone can read the catalogue; only the admin account can write. Checking the e-mail matters: with only `request.auth != null`,
-   anyone who signs up on your Firebase project could write too. If Authentication > Settings offers a "create (sign-up)" switch, turn it off as well.)
-4. *Project settings → Your apps → Web app (</>)* → copy the config object into `firebase-config.js`.
-5. Push the folder to GitHub → Cloudflare Pages (no build command, output = root).
-6. Firebase → Authentication → Settings → **Authorized domains** → add your `*.pages.dev` / custom domain.
-
-## Adding photos and videos
-Upload the files to Cloudinary, copy the delivery link (`https://res.cloudinary.com/...`) and paste it in the car form. Photo n°1 is the cover. For videos use `.mp4` (iPhone `.MOV` files are heavy and don't play everywhere).
-
-## Data model (Firestore)
-- `sections/{id}` → `name`, `order`
-- `cars/{id}` → `sectionId`, `name`, `year`, `price`, `mileage`, `fuel`, `transmission`, `color`, `specs[{label,value}]`, `photos[]`, `video`, `createdAt`
-- `settings/site` → `phones[]` (as many numbers as needed), `whatsapp`, `address` (default `VMVF+VP Tlemcen`), `heroImage`
-
-To add a new suggested spec field in the form, edit `SUGGESTED_SPECS` at the top of `admin.js`.
-
-## Photo upload from the admin (optional)
-Set up the Cloudflare Worker from the `sidahmed-worker` folder (see its README), then put its address in `firebase-config.js`
-(`window.UPLOAD_URL`). The admin then shows an **Uploader des photos** button (several photos at once) and one for the home image.
-Without it, keep pasting links. Videos always stay manual (paste a link).
+| "Failed to fetch" | `ALLOWED_ORIGINS` does not contain the site address exactly, or wrong `UPLOAD_URL` |
+| "Ce compte n'a pas le droit…" (403) | the logged-in e-mail is not in `ALLOWED_EMAILS` |
+| "Session expirée…" (401) | log out and log in again; also check `PROJECT_ID` |
+| "Format non supporté" (415) | not a JPG/PNG/WebP |
+| `worker_not_configured` (500) | a binding/variable is missing (step 3 or 4) |
