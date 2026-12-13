@@ -17,4 +17,4 @@ window.FIREBASE_CONFIG = {
 // Photo upload (optional): URL of your Cloudflare Worker followed by /upload
 // Example: "https://sidahmed-upload.YOUR-NAME.workers.dev/upload"
 // Leave empty ("") to hide the upload buttons and keep pasting links.
-window.UPLOAD_URL = "sidahmed-upload.riadautoouest.workers.dev/upload";
+window.UPLOAD_URL = "https://sidahmed-upload.riadautoouest.workers.dev/upload";
