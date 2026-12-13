@@ -11,7 +11,7 @@ bucket_name = "sidahmedcar"   # <-- the ONLY value to change: the name of your R
 [vars]
 PROJECT_ID = "sidahmedcar-6a428"
 ALLOWED_EMAILS = "sidahmed@car.com"
-PUBLIC_URL = "https://pub-2e80dfbb225241b09e63e877b7538667.r2.dev"   # public URL of your R2 bucket (no trailing slash)
+PUBLIC_URL = "https://pub-c3058c9ed4854b0a9d7c9d1145baacff.r2.dev"   # public URL of your R2 bucket (no trailing slash)
 ALLOWED_ORIGINS = ""   # empty = any website may CALL the Worker (the admin login is still required). Later: "https://your-site.pages.dev" to restrict it
 MAX_BYTES = "6000000"
 KEY_PREFIX = "sidahmed-car"
